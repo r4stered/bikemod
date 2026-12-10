@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "bikemod-datagen",
+  "version": "0.0.0",
+  "name": "Bikemod datagen",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-datagen": ["io.github.r4stered.bikemod.datagen.BikemodDataGenerator"]
+  },
+  "depends": {
+    "bikemod": "*"
+  }
+}

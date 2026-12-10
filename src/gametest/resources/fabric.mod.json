@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "bikemod-test",
+  "version": "0.0.0",
+  "name": "Bikemod tests",
+  "environment": "*",
+  "depends": {
+    "bikemod": "*"
+  }
+}
