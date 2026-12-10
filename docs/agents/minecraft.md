@@ -16,6 +16,22 @@ Confirm each identifier against a primary source for the versions in `gradle.pro
 
 `FabricMC/fabric-example-mod` is the reference build setup for each version.
 
+## Baseline and deviations
+
+The pinned versions live in `gradle.properties` (Minecraft, Loader, Fabric API), `build.gradle.kts` (Loom), `gradle/wrapper/gradle-wrapper.properties` (Gradle) and `gradle/gradle-daemon-jvm.properties` (JDK).
+
+**Where the baseline came from (2026-12-10).** `FabricMC/fabric-example-mod` had no branch for the latest release, 26.4; its newest branch was `26.3`. So, as the Foundation spec says, the pins are the ones in `docs/research/toolchain-baseline.md`: Minecraft 26.4, Loader 0.20.1, Fabric API 0.169.3+26.4, Loom 1.19.7, Gradle 9.8.2 (wrapper files copied from the example mod's `26.3` branch), JDK 25. Compare against the example mod's 26.4 branch once it exists.
+
+Where the build differs from the research, and why:
+
+- **Loom's version is in `build.gradle.kts`, not `gradle.properties`.** A Kotlin DSL `plugins { }` block cannot read a property. The example mod's `loom_version` property is gone.
+- **No `version` line in `gradle.properties`.** The research put `version=0.0.0-dev` there; the spec says the version is never in a file. `build.gradle.kts` falls back to `0.0.0-dev` when no `-Pversion` is passed, then appends `+<minecraft_version>`.
+- **Datagen has its own source set** (`fabricApi.configureDataGeneration { createSourceSet = true }`), so the generator's default of datagen in `client` does not apply. The datagen source set is its own mod, `bikemod-datagen`. Its entrypoint overrides `getEffectiveModId()` to return `bikemod` so generated files belong to the real mod; `runDatagen` still logs `Running data generator for [bikemod-datagen]`.
+- **The game test and datagen mods have a fixed `"version": "0.0.0"`.** Only `processResources` (the `main` source set) expands `${version}`.
+- **`runGameTest` passes with no bikemod tests.** It reports one test passing in the `minecraft:default` environment; that test is not bikemod's.
+- **JDK 25 for the Gradle daemon.** `gradle/gradle-daemon-jvm.properties` was written by `./gradlew updateDaemonJvm --jvm-version=25` with the foojay resolver plugin in `settings.gradle.kts`, so it carries download URLs per platform. Checked: launching the wrapper from JDK 21 with an empty `GRADLE_USER_HOME` downloaded Temurin 25.0.5.1 and the build passed. If the JVM that launches the wrapper is already 25, Gradle uses it and downloads nothing. The wrapper itself still needs some Java on `PATH` to start.
+- **No mod icon yet.** `fabric.mod.json` has no `icon` field and the mod has no resources, so the client's resource pack list does not name `bikemod`.
+
 ## Sides
 
 A server is always running: singleplayer starts an integrated one. The **logical** side is which half of the game the code is acting as (`level.isClientSide()`); the **physical** side is which program is running (the client, or the dedicated server).
