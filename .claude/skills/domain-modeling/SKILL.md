@@ -49,6 +49,8 @@ When the user uses a term that conflicts with the existing language in `GLOSSARY
 
 When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account': do you mean the Customer or the User? Those are different things."
 
+Where the game already has the word, the canonical term is Mojang's official name, used as-is: "You're saying 'world': do you mean the `Level` or the save?" The glossary holds bikemod's own concepts and leaves the game's vocabulary to the game.
+
 ### Discuss concrete scenarios
 
 When domain relationships are being discussed, stress-test them with specific scenarios. Invent scenarios that probe edge cases and force the user to be precise about the boundaries between concepts.

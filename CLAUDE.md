@@ -1,5 +1,9 @@
 # bikemod
 
+A Fabric mod for the latest Minecraft release, built for multiplayer.
+
+Before writing, testing, debugging or reviewing mod code, read `docs/agents/minecraft.md`: Minecraft and Fabric names from memory are stale until checked there.
+
 ## Agent skills
 
 ### Issue tracker
