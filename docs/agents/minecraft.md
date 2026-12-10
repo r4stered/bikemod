@@ -27,14 +27,21 @@ Where the build differs from the research, and why:
 - **Loom's version is in `build.gradle.kts`, not `gradle.properties`.** A Kotlin DSL `plugins { }` block cannot read a property. The example mod's `loom_version` property is gone.
 - **No `version` line in `gradle.properties`.** The research put `version=0.0.0-dev` there; the spec says the version is never in a file. `build.gradle.kts` falls back to `0.0.0-dev` when no `-Pversion` is passed, then appends `+<minecraft_version>`.
 - **Datagen has its own source set** (`fabricApi.configureDataGeneration { createSourceSet = true }`), so the generator's default of datagen in `client` does not apply. The datagen source set is its own mod, `bikemod-datagen`. Its entrypoint overrides `getEffectiveModId()` to return `bikemod` so generated files belong to the real mod; `runDatagen` still logs `Running data generator for [bikemod-datagen]`.
-- **The game test and datagen mods have a fixed `"version": "0.0.0"`.** Only `processResources` (the `main` source set) expands `${version}`.
-- **`runGameTest` passes with no bikemod tests.** It reports one test passing in the `minecraft:default` environment; that test is not bikemod's.
+- **The game test, datagen and server boot mods have a fixed `"version": "0.0.0"`.** Only `processResources` (the `main` source set) expands `${version}`.
+- **`runGameTest` counts one test that is not bikemod's.** With bikemod's one server game test it reports `All 2 required tests passed`; the other runs in the `minecraft:default` environment.
+- **Server game tests do not catch a side crash; `runServerBoot` does (checked).** The research's open question 3, answered by planting `Class.forName("net.minecraft.client.Minecraft")` (and, separately, bikemod's own `BikemodClient`) in `Bikemod.onInitialize`: `./gradlew build` stayed green, with `runGameTest` passing, because Loom puts `client` on the `gametest` classpath. `runServerBoot` failed with `ClassNotFoundException`.
+- **The server boot hook has its own source set, `serverBoot`, not a property switch (way A, own wiring).** Its classpath is `main`'s plus `main`'s output, never `client`; it is its own mod, `bikemod-server-boot`, with `environment: server`. It halts unconditionally, since only `runServerBoot` loads it, so there is no `-Dfabric.autoTest`-style property. The Mixin audit Fabric API's hook runs is left out: bikemod has no mixins yet.
+- **A crash in a mod initializer on the dedicated server exits 0.** The planted `ClassNotFoundException` above ended the `runServerBoot` process with exit 0; only the log check failed the task. A missing EULA (`eula=false`) also exited 0 and was caught the same way. Do not trust the exit code.
+- **Run configs use Loom 1.19's property API.** `configName`, `source(...)`, `runDir(...)`, `ideConfigGenerated(...)`, `vmArgs` and `property(...)` are deprecated in Loom 1.19.7; the build uses `displayName`, `sourceSet`, `runDirectory`, `generateRunConfig` and `systemProperties`. `vmArgs` on a run that inherits another is read-only (`UnsupportedOperationException`).
+- **The datagen check reruns datagen into `build/datagenCheck/generated`** through a second run, `datagenCheck`, that inherits Loom's `datagen` run and overrides the system property `fabric-api.datagen.output-dir`. `checkDatagen` compares that tree with `src/main/generated` byte for byte, ignoring `.cache/`, and `check` depends on it. Rerunning into `src/main/generated` itself inside `build` was avoided: it would rewrite a source directory that `processResources` reads.
+- **Datagen writes an empty `assets/bikemod/lang/en_us.json`.** With no providers datagen wrote nothing, leaving no committed output to check. An English language provider with no entries gives the check a real file; translations go there when there is something to name. `src/main/generated/.cache/` is git-ignored (Loom also leaves it out of the jar).
+- **Client game tests run on macOS too.** On this Mac (Apple silicon, no Xvfb) `runClientGameTest` opened a window and rendered with `Vulkan, using drivers: 1.2.350 MoltenVK 1.4.2`; the test joined the in-process dedicated server and wrote its screenshot. Not yet run in GitHub Actions.
 - **JDK 25 for the Gradle daemon.** `gradle/gradle-daemon-jvm.properties` was written by `./gradlew updateDaemonJvm --jvm-version=25` with the foojay resolver plugin in `settings.gradle.kts`, so it carries download URLs per platform. Checked: launching the wrapper from JDK 21 with an empty `GRADLE_USER_HOME` downloaded Temurin 25.0.5.1 and the build passed. If the JVM that launches the wrapper is already 25, Gradle uses it and downloads nothing. The wrapper itself still needs some Java on `PATH` to start.
 - **`check` compiles every source set.** `./gradlew build` never compiled the `datagen` source set, so a fault planted there passed the whole build. `build.gradle.kts` makes `check` depend on every source set's classes task, so the strictness rules reach any source set, including ones added later.
 - **The strictness stack has no `toml` step.** The research formats `gradle/libs.versions.toml` if one exists; there is none, so the step is left out.
 - **The `misc` whitespace step also covers `.editorconfig`, `gradle/**/*.properties` and `.github/**/*.yaml`**, and leaves out the vendored skills in `.claude/` (kept as upstream wrote them). `.editorconfig` no longer exempts Markdown from trimming trailing whitespace, since Spotless trims it.
 - **A package that `main` already marks needs no second `package-info.java` in `test`.** NullAway sees `main`'s `package-info` on the test classpath, so `src/test/.../bikemod/BikemodTest.java` passes `RequireExplicitNullMarking` without one (answers the research's open question 7). A new package in any source set without one fails the build (checked in `gametest`). The check also accepts `@NullMarked` on the class itself instead of on the package; nothing enforces the package-level form beyond convention.
-- **No mod icon yet.** `fabric.mod.json` has no `icon` field and the mod has no resources, so the client's resource pack list does not name `bikemod`.
+- **No mod icon yet.** `fabric.mod.json` has no `icon` field.
 
 ## Sides
 
@@ -51,16 +58,17 @@ Cheapest first. Use the cheapest tier that can go red on the behaviour in questi
 | Tier | Goes red on | Lives in | Run |
 | --- | --- | --- | --- |
 | **Unit test** (JUnit through `fabric-loader-junit`) | Logic behind a Minecraft-free interface. Registry-dependent classes work after `SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();` in `@BeforeAll`. | `src/test/java` | `./gradlew test` |
-| **Server game test** (a `@GameTest` method taking `GameTestHelper`) | Behaviour in a real level on the logical server: entities, blocks, ticking. | `src/gametest/java`, entrypoint `fabric-gametest` | `./gradlew build` runs them all |
-| **Client game test** (`FabricClientGameTest`) | A real client in a world: rendering, input, client-server round trips. `context.worldBuilder().createServer()` starts a dedicated server to `connect()` to; `context.takeScreenshot(name)` captures evidence. | `src/gametest/java`, entrypoint `fabric-client-gametest` | `./gradlew runClientGameTest` |
-| **Dedicated server boot** | A client-only class loading on a physical server. | | `./gradlew runServer` |
-| **Manual play** | Feel. | | `./gradlew runClient` |
+| **Server game test** (a `@GameTest` method taking `GameTestHelper`; `net.fabricmc.fabric.api.gametest.v1.GameTest`) | Behaviour in a real level on the logical server: entities, blocks, ticking. Example: `BikemodGameTests`. | `src/gametest/java`, entrypoint `fabric-gametest` | `./gradlew runGameTest`; `./gradlew build` runs them all |
+| **Client game test** (`FabricClientGameTest`) | A real client in a world: rendering, input, client-server round trips. `context.worldBuilder().createServer()` starts a dedicated server to `connect()` to; `context.takeScreenshot(name)` captures evidence into `build/run/clientGameTest/screenshots`. Example: `BikemodClientGameTest`. | `src/gametest/java`, entrypoint `fabric-client-gametest` | `./gradlew runClientGameTest` |
+| **Dedicated server boot** | A client-only class loading on a physical server. The task writes `eula=true`, boots a dedicated server with bikemod, a test-only hook halts it after 50 ticks, and the task fails unless the log shows `Done (...)!` and the hook's halt line. | `src/serverBoot/java` (the hook; sees `main` only, never ships) | `./gradlew runServerBoot` |
+| **Generated resources are current** | Committed datagen output that no longer matches its generators. Fix with `./gradlew runDatagen` and commit `src/main/generated`. | `src/datagen/java`; output in `src/main/generated` | `./gradlew checkDatagen`; `./gradlew build` runs it |
+| **Manual play** | Feel. | | `./gradlew runClient` (or `runServer`) |
 
-The full suite is `./gradlew build` (unit tests and server game tests) plus `./gradlew runClientGameTest`.
+The full suite is `./gradlew build` (unit tests, server game tests, the datagen check) plus `./gradlew runClientGameTest` and `./gradlew runServerBoot`.
 
 Game tests are switched on through Loom's `fabricApi { configureTests { ... } }`; the Fabric docs page "Automated Testing" has the setup.
 
-Every run writes to `run/logs/latest.log`; crashes land in `run/crash-reports/`. A log line names its thread (`Server thread`, `Render thread`), which tells you the logical side it ran on.
+Each run task has its own run directory: `run/` for `runClient` and `runServer`, `build/run/gameTest`, `build/run/clientGameTest`, `build/run/serverBoot` and `build/run/datagenCheck` for the test tiers. The log is `<run dir>/logs/latest.log`; crashes land in `<run dir>/crash-reports/`. A log line names its thread (`Server thread`, `Render thread`), which tells you the logical side it ran on.
 
 ## Seams
 
@@ -72,7 +80,7 @@ Reach for a server game test when the behaviour *is* the interaction with the le
 
 Seed the hypothesis list from these before anything exotic:
 
-- **Side crash**: a client-only class loads on the dedicated server. Singleplayer hides it; `runServer` goes red.
+- **Side crash**: a client-only class loads on the dedicated server. Singleplayer and the server game tests hide it; `runServerBoot` goes red.
 - **Desync**: client and server disagree about state. Shows as rubber-banding, or something one player sees and another doesn't.
 - **Unsynced or unsaved state**: a value living only in a field. Other players never see it, or it resets on relog or chunk reload.
 - **Missing resource**: a purple-and-black texture, an absent model, a raw translation key. The log warns and names the path it expected.

@@ -8,11 +8,13 @@ You need nothing installed but Git. The Gradle wrapper finds a JDK 25 on your ma
 
 | Command | What it does |
 | --- | --- |
-| `./gradlew build` | Checks formatting, compiles every source set under the strictness rules, runs the unit tests and the server game tests, and writes `build/libs/bikemod-0.0.0-dev+<game version>.jar` and its sources jar |
+| `./gradlew build` | Checks formatting, compiles every source set under the strictness rules, runs the unit tests and the server game tests, checks the committed datagen output is current, and writes `build/libs/bikemod-0.0.0-dev+<game version>.jar` and its sources jar |
 | `./gradlew spotlessApply` | Formats Java, the Gradle Kotlin scripts and hand-written JSON, and fixes trailing whitespace and final newlines in Markdown, YAML and properties files. `build` fails until this has been run |
 | `./gradlew test` | Unit tests only |
-| `./gradlew runClientGameTest` | Client game tests |
-| `./gradlew runDatagen` | Regenerates resources into `src/main/generated` |
+| `./gradlew runClientGameTest` | Client game tests; screenshots land in `build/run/clientGameTest/screenshots` |
+| `./gradlew runServerBoot` | Boots a dedicated server with the mod (writing `eula=true`), stops it after 50 ticks, and fails unless the log shows it started |
+| `./gradlew runDatagen` | Regenerates resources into `src/main/generated`; commit the result |
+| `./gradlew checkDatagen` | Fails if `src/main/generated` differs from fresh datagen output (part of `build`) |
 | `./gradlew runClient` | Starts a development client with the mod |
 | `./gradlew runServer` | Starts a development dedicated server with the mod (accept the EULA in `run/eula.txt` first) |
 
@@ -24,11 +26,12 @@ Every warning breaks the build: javac's `-Xlint:all`, Error Prone and NullAway a
 
 | Source set | Holds | Ships in the jar |
 | --- | --- | --- |
-| `src/main` | Common code, loaded on both sides | Yes |
+| `src/main` | Common code, loaded on both sides; `src/main/generated` holds committed datagen output | Yes |
 | `src/client` | Client-only code | Yes |
 | `src/test` | Unit tests | No |
 | `src/gametest` | Server and client game tests | No |
 | `src/datagen` | Data generators | No |
+| `src/serverBoot` | The hook that stops `runServerBoot`'s server | No |
 
 ## Agent skills
 
