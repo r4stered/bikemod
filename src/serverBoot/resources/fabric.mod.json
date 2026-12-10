@@ -5,7 +5,9 @@
   "name": "Bikemod server boot check",
   "environment": "server",
   "entrypoints": {
-    "server": ["io.github.r4stered.bikemod.serverboot.ServerBootHalt"]
+    "server": [
+      "io.github.r4stered.bikemod.serverboot.ServerBootHalt"
+    ]
   },
   "depends": {
     "bikemod": "*"

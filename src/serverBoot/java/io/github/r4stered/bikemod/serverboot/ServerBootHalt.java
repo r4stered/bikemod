@@ -18,13 +18,12 @@ public final class ServerBootHalt implements DedicatedServerModInitializer {
 
   @Override
   public void onInitializeServer() {
-    ServerTickEvents.END_SERVER_TICK.register(
-        server -> {
-          ticks++;
-          if (ticks == TICKS) {
-            LOGGER.info("Server boot check: ticked {} times, halting", TICKS);
-            server.halt(false);
-          }
-        });
+    ServerTickEvents.END_SERVER_TICK.register(server -> {
+      ticks++;
+      if (ticks == TICKS) {
+        LOGGER.info("Server boot check: ticked {} times, halting", TICKS);
+        server.halt(false);
+      }
+    });
   }
 }

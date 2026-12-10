@@ -5,8 +5,12 @@
   "name": "Bikemod tests",
   "environment": "*",
   "entrypoints": {
-    "fabric-gametest": ["io.github.r4stered.bikemod.gametest.BikemodGameTests"],
-    "fabric-client-gametest": ["io.github.r4stered.bikemod.gametest.BikemodClientGameTest"]
+    "fabric-gametest": [
+      "io.github.r4stered.bikemod.gametest.BikemodGameTests"
+    ],
+    "fabric-client-gametest": [
+      "io.github.r4stered.bikemod.gametest.BikemodClientGameTest"
+    ]
   },
   "depends": {
     "bikemod": "*"
