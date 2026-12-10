@@ -4,7 +4,9 @@
   "version": "${version}",
   "name": "Bikemod",
   "description": "Bicycles for Minecraft, built for multiplayer.",
-  "authors": ["Drew Williams"],
+  "authors": [
+    "Drew Williams"
+  ],
   "contact": {
     "sources": "https://github.com/r4stered/bikemod",
     "issues": "https://github.com/r4stered/bikemod/issues"
@@ -12,8 +14,12 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["io.github.r4stered.bikemod.Bikemod"],
-    "client": ["io.github.r4stered.bikemod.client.BikemodClient"]
+    "main": [
+      "io.github.r4stered.bikemod.Bikemod"
+    ],
+    "client": [
+      "io.github.r4stered.bikemod.client.BikemodClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
