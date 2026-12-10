@@ -10,7 +10,7 @@ If the user passes a ticket reference, fetch it (and its spec, if any) from the 
 
 Call the Skill tool with "tdd" where possible, at pre-agreed seams.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end.
+Compile regularly, run single test classes regularly, and run the full suite once at the end. The tiers and what "full suite" means are in the **Feedback loops** section of `docs/agents/minecraft.md`.
 
 Once done, commit your work to the current branch.
 

@@ -159,12 +159,12 @@ You may use one of these, you may use several, it is unlikely you will use all o
 
 Concrete evidence that the change works. Show a before and after.
 
-Screenshots are S-tier - when the environment is set up for it and the change is visual.
+Screenshots are S-tier when the change is visual: take them in game, or from a client game test with `context.takeScreenshot`.
 
-Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
+Execution-based evidence is A-tier. Test results, game test output, log lines. Show the exact test that now fails and passes, using pseudocode. A change to what client and server exchange needs evidence from a dedicated server, since singleplayer hides the failures.
 
 ### Merge Danger
 
-Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
+Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors. In a mod, anything that reaches a player's saved world is one: a renamed or removed registered id, a changed saved-data shape.
 
-The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are existing worlds failing to load, clients and servers on different mod versions refusing to connect or desyncing, a dedicated server crashing on a client-only class, and conflicts with other mods through a mixin.
