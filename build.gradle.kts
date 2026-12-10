@@ -1,3 +1,5 @@
+import net.fabricmc.loom.task.RunGameTask
+
 plugins { id("net.fabricmc.fabric-loom") version "1.19.7" }
 
 val minecraftVersion = providers.gradleProperty("minecraft_version").get()
@@ -11,13 +13,37 @@ group = providers.gradleProperty("group").get()
 version =
     "${providers.gradleProperty("version").getOrElse("0.0.0-dev")}+$minecraftVersion"
 
-loom {
-    splitEnvironmentSourceSets()
+loom { splitEnvironmentSourceSets() }
 
+// The dedicated-server boot check's stop hook (src/serverBoot). It sees `main` only, never
+// `client`, so a client-only class reached from the server path fails the boot. Never ships.
+val serverBoot =
+    sourceSets.create("serverBoot") {
+        val main = sourceSets.main.get()
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+val serverBootRunDir = layout.projectDirectory.dir("build/run/serverBoot")
+
+loom {
     mods {
         register("bikemod") {
             sourceSet(sourceSets.main.get())
             sourceSet(sourceSets["client"])
+        }
+        register("bikemod-server-boot") { sourceSet(serverBoot) }
+    }
+
+    runs {
+        // ./gradlew runServerBoot: a dedicated server with bikemod that stops itself after 50
+        // ticks. The task fails unless the log shows the server reached "Done" and ticked.
+        register("serverBoot") {
+            inherit(getByName("server"))
+            displayName = "Server boot check"
+            sourceSet = serverBoot.name
+            runDirectory = serverBootRunDir
+            generateRunConfig = false
+            task { checkServerBoot(serverBootRunDir.asFile) }
         }
     }
 }
@@ -54,6 +80,39 @@ java {
 tasks.withType<JavaCompile>().configureEach { options.release = 25 }
 
 tasks.test { useJUnitPlatform() }
+
+// Compile the boot hook in every build, so its linters run even when runServerBoot does not.
+tasks.check { dependsOn(serverBoot.classesTaskName) }
+
+fun RunGameTask.checkServerBoot(runDir: File) {
+    doFirst {
+        runDir.deleteRecursively()
+        runDir.mkdirs()
+        // The driving dev agreed to the Minecraft EULA (https://aka.ms/MinecraftEULA) for this
+        // repository's builds.
+        runDir.resolve("eula.txt").writeText("eula=true\n")
+    }
+    // A server that never started can still exit 0 (no EULA, a caught start-up error), so the
+    // exit code proves nothing: the log must show "Done" and the hook's halt line.
+    doLast {
+        val log = runDir.resolve("logs/latest.log")
+        val text = if (log.isFile) log.readText() else ""
+        val problems = buildList {
+            if (!Regex("""Done \([0-9.]+s\)!""").containsMatchIn(text)) {
+                add("the server never logged \"Done\"")
+            }
+            if (!text.contains("Server boot check: ticked 50 times, halting")) {
+                add("the server never ticked 50 times")
+            }
+            if (runDir.resolve("crash-reports").exists()) add("a crash report was written")
+        }
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Server boot check failed: ${problems.joinToString("; ")}. See $log"
+            )
+        }
+    }
+}
 
 tasks.processResources {
     val version = project.version
