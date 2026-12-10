@@ -64,6 +64,71 @@ fabricApi {
     }
 }
 
+// ./gradlew checkDatagen (part of check, so of build): reruns datagen into build/ and fails if
+// its output differs from the committed src/main/generated. Fix with ./gradlew runDatagen.
+val datagenCheckDir = layout.buildDirectory.dir("datagenCheck/generated").get().asFile
+
+loom.runs.register("datagenCheck") {
+    inherit(loom.runs.getByName("datagen"))
+    displayName = "Datagen check"
+    runDirectory = layout.buildDirectory.dir("run/datagenCheck")
+    generateRunConfig = false
+    systemProperties.put("fabric-api.datagen.output-dir", datagenCheckDir.path)
+    task { clearBeforeRun(datagenCheckDir) }
+}
+
+val checkDatagen =
+    tasks.register("checkDatagen") {
+        group = "verification"
+        description = "Fails if the committed src/main/generated differs from fresh datagen output."
+        dependsOn("runDatagenCheck")
+        failOnDatagenDifference(
+            committedDir = layout.projectDirectory.dir("src/main/generated").asFile,
+            freshDir = datagenCheckDir,
+        )
+    }
+
+tasks.check { dependsOn(checkDatagen) }
+
+fun RunGameTask.clearBeforeRun(dir: File) {
+    doFirst { dir.deleteRecursively() }
+}
+
+fun Task.failOnDatagenDifference(committedDir: File, freshDir: File) {
+    doLast {
+        // Every file by its path relative to dir, leaving out datagen's .cache bookkeeping.
+        fun relativeFiles(dir: File): Map<String, File> =
+            if (!dir.isDirectory) emptyMap()
+            else
+                dir.walkTopDown()
+                    .filter { it.isFile }
+                    .map { it.relativeTo(dir).invariantSeparatorsPath to it }
+                    .filterNot { it.first.startsWith(".cache/") }
+                    .toMap()
+
+        val committed = relativeFiles(committedDir)
+        val fresh = relativeFiles(freshDir)
+        val differences =
+            (committed.keys + fresh.keys).sorted().mapNotNull { path ->
+                val old = committed[path]
+                val new = fresh[path]
+                when {
+                    old == null -> "missing from src/main/generated: $path"
+                    new == null -> "no longer generated: $path"
+                    !old.readBytes().contentEquals(new.readBytes()) -> "stale: $path"
+                    else -> null
+                }
+            }
+        if (differences.isNotEmpty()) {
+            throw GradleException(
+                "Committed datagen output is not current. Run ./gradlew runDatagen and commit " +
+                    "src/main/generated.\n" +
+                    differences.joinToString("\n") { "  $it" }
+            )
+        }
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:$minecraftVersion")
     implementation("net.fabricmc:fabric-loader:$loaderVersion")

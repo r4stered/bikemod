@@ -26,6 +26,8 @@ bin/
 
 # fabric
 run/
+# datagen's own bookkeeping; checkDatagen ignores it too
+src/main/generated/.cache/
 
 # java
 hs_err_*.log
