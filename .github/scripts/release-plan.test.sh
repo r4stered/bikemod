@@ -60,7 +60,7 @@ test_release_tag_on_main() {
   expect_line "mod_version=1.2.3+26.4"
   expect_line "jar=bikemod-1.2.3+26.4.jar"
   expect_line "sources_jar=bikemod-1.2.3+26.4-sources.jar"
-  expect_line "title=Bikemod 1.2.3+26.4"
+  expect_line "title=Bikemod 1.2.3"
   expect_line "prerelease=false"
 }
 
@@ -68,7 +68,7 @@ test_zero_major_is_beta_in_title_only() {
   new_repo
   plan v0.1.0 "$(git -C "$repo" rev-parse HEAD)"
   expect_ok
-  expect_line "title=Bikemod 0.1.0+26.4 (beta)"
+  expect_line "title=Bikemod 0.1.0 (beta)"
   expect_line "prerelease=false"
 }
 
@@ -78,7 +78,7 @@ test_suffix_is_a_prerelease() {
   expect_ok
   expect_line "version=1.0.0-rc.1"
   expect_line "jar=bikemod-1.0.0-rc.1+26.4.jar"
-  expect_line "title=Bikemod 1.0.0-rc.1+26.4"
+  expect_line "title=Bikemod 1.0.0-rc.1"
   expect_line "prerelease=true"
 }
 
@@ -86,7 +86,7 @@ test_zero_major_with_suffix_is_beta_and_prerelease() {
   new_repo
   plan v0.2.0-alpha "$(git -C "$repo" rev-parse HEAD)"
   expect_ok
-  expect_line "title=Bikemod 0.2.0-alpha+26.4 (beta)"
+  expect_line "title=Bikemod 0.2.0-alpha (beta)"
   expect_line "prerelease=true"
 }
 

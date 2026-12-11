@@ -33,7 +33,8 @@ echo "version=${version}"
 echo "mod_version=${mod_version}"
 echo "jar=bikemod-${mod_version}.jar"
 echo "sources_jar=bikemod-${mod_version}-sources.jar"
-title="Bikemod ${mod_version}"
+# The title is the tag's version; the asset names carry the game version.
+title="Bikemod ${version}"
 case "${version}" in 0.*) title="${title} (beta)" ;; esac
 
 echo "title=${title}"
