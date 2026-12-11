@@ -42,3 +42,5 @@ This repo vendors [Matt Pocock's agent skills](https://github.com/mattpocock/ski
 ## License
 
 [MIT](LICENSE)
+
+<!-- proof: a pull request with no release-note label -->
