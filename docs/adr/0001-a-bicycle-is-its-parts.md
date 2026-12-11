@@ -13,4 +13,5 @@ The first release ships this model with a single starter set, because a Bicycle'
 
 - The movement model takes Part-derived inputs and holds no constants of its own.
 - A new Part must be an addition only: a new item and its numbers, with no change to the Bicycle.
+- Some Parts carry no ride numbers: the handlebar and saddle are for looks only (decided in The Part model, issue #18). The rider's pedal power and mass are the rider's, not the Bicycle's.
 - Anything that is true of every Bicycle regardless of Parts (it cannot be ridden in water, it has one rider) stays with the Bicycle.
