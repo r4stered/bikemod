@@ -7,5 +7,7 @@ public final class Bikemod implements ModInitializer {
   public static final String MOD_ID = "bikemod";
 
   @Override
-  public void onInitialize() {}
+  public void onInitialize() {
+    io.github.r4stered.bikemod.prototype.PrototypeRiding.init();
+  }
 }

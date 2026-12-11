@@ -9,7 +9,8 @@
       "io.github.r4stered.bikemod.gametest.BikemodGameTest"
     ],
     "fabric-client-gametest": [
-      "io.github.r4stered.bikemod.gametest.BikemodClientGameTest"
+      "io.github.r4stered.bikemod.gametest.BikemodClientGameTest",
+      "io.github.r4stered.bikemod.gametest.PrototypeRidingClientGameTest"
     ]
   },
   "depends": {
