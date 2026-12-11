@@ -16,6 +16,12 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    # Naming bash makes GitHub run `bash -eo pipefail`; its unnamed default is `bash -e`,
+    # under which `release-plan.sh | tee` passed even when the script refused the tag.
+    shell: bash
+
 concurrency:
   # Not `ci-`: ci.yml's own group under workflow_call uses that prefix.
   group: release-${{ github.ref }}
