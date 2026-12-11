@@ -46,6 +46,7 @@ jobs:
       - name: Check the tag and plan the release
         id: plan
         env:
+          PLANTED: ${{ steps.missing.outputs.value }}
           TAG: ${{ github.ref_name }}
         run: |
           .github/scripts/release-plan.sh "${TAG}" "${GITHUB_SHA}" | tee -a "${GITHUB_OUTPUT}"
