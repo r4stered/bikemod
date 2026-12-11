@@ -42,7 +42,6 @@ jobs:
         with:
           # Every branch and tag: origin/main for the on-main check, tags for the notes range.
           fetch-depth: 0
-          persist-credentials: false
       - name: Check the tag and plan the release
         id: plan
         env:
