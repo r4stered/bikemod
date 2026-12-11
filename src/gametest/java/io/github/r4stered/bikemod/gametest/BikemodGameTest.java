@@ -6,7 +6,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 /** Server game tests: each runs in a real level on the logical server under ./gradlew build. */
-public final class BikemodGameTests {
+public final class BikemodGameTest {
   @GameTest
   public void bikemodIsLoadedOnTheServer(GameTestHelper helper) {
     helper.assertTrue(

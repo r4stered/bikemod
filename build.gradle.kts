@@ -30,6 +30,9 @@ val serverBoot =
         runtimeClasspath += main.runtimeClasspath + main.output
     }
 val serverBootRunDir = layout.projectDirectory.dir("build/run/serverBoot")
+// How many ticks the server boot check runs before its hook halts the server. The one place this
+// number lives: the run passes it to the hook as a system property, and the log check expects it.
+val serverBootTicks = 50
 
 loom {
     mods {
@@ -41,15 +44,17 @@ loom {
     }
 
     runs {
-        // ./gradlew runServerBoot: a dedicated server with bikemod that stops itself after 50
-        // ticks. The task fails unless the log shows the server reached "Done" and ticked.
+        // ./gradlew runServerBoot: a dedicated server with bikemod that stops itself after
+        // serverBootTicks ticks. The task fails unless the log shows the server reached "Done" and
+        // ticked.
         register("serverBoot") {
             inherit(getByName("server"))
             displayName = "Server boot check"
             sourceSet = serverBoot.name
             runDirectory = serverBootRunDir
             generateRunConfig = false
-            task { checkServerBoot(serverBootRunDir.asFile) }
+            systemProperties.put("bikemod.serverBoot.ticks", serverBootTicks.toString())
+            task { checkServerBoot(serverBootRunDir.asFile, serverBootTicks) }
         }
     }
 }
@@ -243,6 +248,56 @@ tasks.withType<JavaCompile>().configureEach {
 // never meet the rules above. Compile every source set as part of `check`.
 tasks.check { dependsOn(sourceSets.map { it.classesTaskName }) }
 
+// ./gradlew checkPackageInfo (part of check, so of build): every directory holding .java files,
+// in every source set, needs its own package-info.java annotated @NullMarked. NullAway alone is
+// weaker: it accepts @NullMarked on a class, or another source set's package-info on the classpath.
+val javaSourceRoots = provider { sourceSets.flatMap { it.java.srcDirs } }
+
+val checkPackageInfo =
+    tasks.register("checkPackageInfo") {
+        group = "verification"
+        description = "Fails if a Java package in any source set lacks a @NullMarked package-info."
+        inputs.files(javaSourceRoots).withPropertyName("javaSourceRoots")
+        failOnMissingPackageInfo(javaSourceRoots, layout.projectDirectory.asFile)
+    }
+
+tasks.check { dependsOn(checkPackageInfo) }
+
+fun Task.failOnMissingPackageInfo(sourceRoots: Provider<List<File>>, rootDir: File) {
+    doLast {
+        val roots = sourceRoots.get()
+        // The annotation must come before the package declaration, so it marks the package.
+        val nullMarkedPackage =
+            Regex("""@(org\.jspecify\.annotations\.)?NullMarked\b[\s\S]*?\bpackage\s""")
+        val problems =
+            roots
+                .filter { it.isDirectory }
+                .flatMap { root ->
+                    root.walkTopDown().filter { it.isFile && it.extension == "java" }
+                }
+                .map { it.parentFile }
+                .distinct()
+                .mapNotNull { dir ->
+                    val info = dir.resolve("package-info.java")
+                    val path = dir.relativeTo(rootDir).invariantSeparatorsPath
+                    when {
+                        !info.isFile -> "no package-info.java: $path"
+                        !nullMarkedPackage.containsMatchIn(info.readText()) ->
+                            "package-info.java not @NullMarked: $path"
+                        else -> null
+                    }
+                }
+                .sorted()
+        if (problems.isNotEmpty()) {
+            throw GradleException(
+                "Every Java package needs a hand-written package-info.java annotated @NullMarked " +
+                    "(org.jspecify.annotations), one per package per source set.\n" +
+                    problems.joinToString("\n") { "  $it" },
+            )
+        }
+    }
+}
+
 // The errorprone plugin only treats source sets named like "test" or "fooTest" as test code, so it
 // misses Loom's "gametest".
 tasks.named<JavaCompile>("compileGametestJava") {
@@ -251,7 +306,7 @@ tasks.named<JavaCompile>("compileGametestJava") {
 
 tasks.test { useJUnitPlatform() }
 
-fun RunGameTask.checkServerBoot(runDir: File) {
+fun RunGameTask.checkServerBoot(runDir: File, ticks: Int) {
     doFirst {
         runDir.deleteRecursively()
         runDir.mkdirs()
@@ -268,8 +323,8 @@ fun RunGameTask.checkServerBoot(runDir: File) {
             if (!Regex("""Done \([0-9.]+s\)!""").containsMatchIn(text)) {
                 add("the server never logged \"Done\"")
             }
-            if (!text.contains("Server boot check: ticked 50 times, halting")) {
-                add("the server never ticked 50 times")
+            if (!text.contains("Server boot check: ticked $ticks times, halting")) {
+                add("the server never ticked $ticks times")
             }
             if (runDir.resolve("crash-reports").exists()) add("a crash report was written")
         }
