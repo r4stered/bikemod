@@ -7,5 +7,7 @@ public final class Bikemod implements ModInitializer {
   public static final String MOD_ID = "bikemod";
 
   @Override
-  public void onInitialize() {}
+  public void onInitialize() {
+    new IllegalStateException("planted Error Prone finding");
+  }
 }
