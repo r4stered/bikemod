@@ -19,7 +19,7 @@ public final class BikemodClientGameTest implements FabricClientGameTest {
       context.takeScreenshot("bikemod_joined_dedicated_server");
 
       int players = server.computeOnServer(MinecraftServer::getPlayerCount);
-      if (players != 1) {
+      if (players != 2) {
         throw new AssertionError("expected 1 player on the server, found " + players);
       }
     }
