@@ -1,6 +1,197 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "bikemod's Renovate config. Why it looks like this: docs/research/toolchain-baseline.md (Renovate section) and docs/agents/minecraft.md.",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "automerge": false,
+  "timezone": "Etc/UTC",
+  "schedule": [
+    "* 0-11 * * 1"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "Security fixes are opened as soon as they are known, outside the weekly schedule.",
+    "schedule": [
+      "at any time"
+    ],
+    "labels": [
+      "dependencies"
+    ],
+    "automerge": false
+  },
+  "customManagers": [
+    {
+      "description": "Minecraft is not a maven artifact Renovate can query; read it from Mojang's version manifest.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)gradle\\.properties$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)minecraft_version=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "minecraft",
+      "datasourceTemplate": "custom.minecraft",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+))?$"
+    },
+    {
+      "description": "build.gradle.kts reads these through providers.gradleProperty, which Renovate's Gradle parser does not follow, so point at the gradle.properties lines directly.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)gradle\\.properties$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)loader_version=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "net.fabricmc:fabric-loader",
+      "datasourceTemplate": "maven",
+      "registryUrlTemplate": "https://maven.fabricmc.net/"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)gradle\\.properties$/"
+      ],
+      "matchStrings": [
+        "(?:^|\\n)fabric_api_version=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "net.fabricmc.fabric-api:fabric-api",
+      "datasourceTemplate": "maven",
+      "registryUrlTemplate": "https://maven.fabricmc.net/",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+(?<compatibility>.+)$"
+    },
+    {
+      "description": "Formatter versions given to Spotless in build.gradle.kts, which Renovate's Gradle parser does not read.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)build\\.gradle\\.kts$/"
+      ],
+      "matchStrings": [
+        "googleJavaFormat\\(\"(?<currentValue>[^\"]+)\"\\)"
+      ],
+      "depNameTemplate": "com.google.googlejavaformat:google-java-format",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)build\\.gradle\\.kts$/"
+      ],
+      "matchStrings": [
+        "ktfmt\\(\"(?<currentValue>[^\"]+)\"\\)"
+      ],
+      "depNameTemplate": "com.facebook:ktfmt",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "description": "The actionlint release CI downloads. Its SHA-256 sits next to it and must be updated by hand: the checksum check fails until it is.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "ACTIONLINT_VERSION: (?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "rhysd/actionlint",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "customDatasources": {
+    "minecraft": {
+      "defaultRegistryUrlTemplate": "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+      "transformTemplates": [
+        "{\"releases\": versions[type='release'].{\"version\": id, \"releaseTimestamp\": releaseTime}}"
+      ]
+    }
+  },
+  "packageRules": [
+    {
+      "description": "Minecraft is handled by the custom manager above, not the Gradle manager's made-up com.mojang:minecraft.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "com.mojang:minecraft"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Any other Fabric artifact the Gradle manager finds is on the Fabric maven, which Loom adds at build time.",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^net\\.fabricmc[.:]/"
+      ],
+      "registryUrls": [
+        "https://maven.fabricmc.net/"
+      ]
+    },
+    {
+      "description": "The Java version follows the game, by hand: see docs/research/toolchain-baseline.md, What stays manual.",
+      "matchDatasources": [
+        "java-version"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Every action pin and runner image, in workflows and the local composite action. Listed before the other groups so the zizmor image that zizmor-action installs lands in the strictness tools group.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "A game drop moves Minecraft, Fabric API and Fabric Loader together.",
+      "matchPackageNames": [
+        "minecraft",
+        "net.fabricmc:fabric-loader",
+        "net.fabricmc.fabric-api:fabric-api"
+      ],
+      "groupName": "Minecraft and Fabric"
+    },
+    {
+      "description": "A new Loom line can need a newer Gradle, so they move together, with the settings plugin that fetches the JDK.",
+      "matchPackageNames": [
+        "gradle",
+        "net.fabricmc.fabric-loom",
+        "net.fabricmc.fabric-loom:net.fabricmc.fabric-loom.gradle.plugin",
+        "org.gradle.toolchains.foojay-resolver-convention",
+        "org.gradle.toolchains.foojay-resolver-convention:org.gradle.toolchains.foojay-resolver-convention.gradle.plugin"
+      ],
+      "groupName": "Loom and Gradle"
+    },
+    {
+      "description": "Formatters, linters and their Gradle plugins. A new release can add checks that fail the build, so they come together.",
+      "matchPackageNames": [
+        "com.diffplug.spotless",
+        "com.diffplug.spotless:com.diffplug.spotless.gradle.plugin",
+        "net.ltgt.errorprone",
+        "net.ltgt.errorprone:net.ltgt.errorprone.gradle.plugin",
+        "net.ltgt.nullaway",
+        "net.ltgt.nullaway:net.ltgt.nullaway.gradle.plugin",
+        "com.google.errorprone:error_prone_core",
+        "com.google.errorprone:error_prone_annotations",
+        "com.uber.nullaway:nullaway",
+        "com.google.googlejavaformat:google-java-format",
+        "com.facebook:ktfmt",
+        "rhysd/actionlint",
+        "ghcr.io/zizmorcore/zizmor"
+      ],
+      "groupName": "strictness tools"
+    },
+    {
+      "matchPackageNames": [
+        "rhysd/actionlint"
+      ],
+      "prBodyNotes": [
+        "Update `ACTIONLINT_SHA256` in `.github/workflows/ci.yml` from the release's checksums file; the `lint-workflows` job fails until it matches."
+      ]
+    }
   ]
 }
