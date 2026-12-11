@@ -6,6 +6,7 @@
     "helpers:pinGitHubActionDigests"
   ],
   "automerge": false,
+  "semanticCommits": "disabled",
   "timezone": "Etc/UTC",
   "schedule": [
     "* 0-11 * * 1"
@@ -86,19 +87,6 @@
       ],
       "depNameTemplate": "com.facebook:ktfmt",
       "datasourceTemplate": "maven"
-    },
-    {
-      "description": "The actionlint release CI downloads. Its SHA-256 sits next to it and must be updated by hand: the checksum check fails until it is.",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)\\.github/workflows/[^/]+\\.ya?ml$/"
-      ],
-      "matchStrings": [
-        "ACTIONLINT_VERSION: (?<currentValue>\\S+)"
-      ],
-      "depNameTemplate": "rhysd/actionlint",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ],
   "customDatasources": {
@@ -140,7 +128,7 @@
       "enabled": false
     },
     {
-      "description": "Every action pin and runner image, in workflows and the local composite action. Listed before the other groups so the zizmor image that zizmor-action installs lands in the strictness tools group.",
+      "description": "Every action pin and runner image, in workflows and the local composite action. Listed before the other groups so the zizmor image that zizmor-action installs, and the actionlint image run with docker://, land in the strictness tools group.",
       "matchManagers": [
         "github-actions"
       ],
@@ -184,14 +172,6 @@
         "ghcr.io/zizmorcore/zizmor"
       ],
       "groupName": "strictness tools"
-    },
-    {
-      "matchPackageNames": [
-        "rhysd/actionlint"
-      ],
-      "prBodyNotes": [
-        "Update `ACTIONLINT_SHA256` in `.github/workflows/ci.yml` from the release's checksums file; the `lint-workflows` job fails until it matches."
-      ]
     }
   ]
 }
