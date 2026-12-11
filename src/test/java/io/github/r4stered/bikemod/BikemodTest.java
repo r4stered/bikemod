@@ -18,4 +18,9 @@ class BikemodTest {
     // The expected name is the literal "name" written in fabric.mod.json.
     assertEquals("Bikemod", mod.orElseThrow().getMetadata().getName());
   }
+
+  @Test
+  void plantedFailure() {
+    assertEquals("bike", Bikemod.MOD_ID, "planted failing unit test");
+  }
 }
