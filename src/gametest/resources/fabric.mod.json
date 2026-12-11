@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "bikemod-test",
+  "version": "0.0.0",
+  "name": "Bikemod tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "io.github.r4stered.bikemod.gametest.BikemodGameTest"
+    ],
+    "fabric-client-gametest": [
+      "io.github.r4stered.bikemod.gametest.BikemodClientGameTest"
+    ]
+  },
+  "depends": {
+    "bikemod": "*"
+  }
+}
