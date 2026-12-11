@@ -127,7 +127,7 @@ Seed the hypothesis list from these before anything exotic:
 
 Hard rules for any diff that touches mod code:
 
-- **Server authority.** Gameplay state changes on the logical server. A client-side change to it is prediction, and the server's answer overwrites it.
+- **Server authority.** Gameplay state changes on the logical server. A client-side change to it is prediction, and the server's answer overwrites it. One deliberate exception: a ridden Bicycle's movement is simulated by the rider's client and checked by the server (`docs/adr/0002-client-simulated-riding.md`).
 - **Validate every serverbound payload.** A client can send anything. Before acting, check on the server that the entity exists, the player is in range and allowed, and each value is in bounds.
 - **Sync to trackers, on change.** Send state to the players tracking the entity or chunk (`PlayerLookup`) when it changes, rather than to everyone or every tick.
 - **State survives.** Anything a player would miss after a relog is saved with the entity, item or level, and re-sent when a client starts tracking.
