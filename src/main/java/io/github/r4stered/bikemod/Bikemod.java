@@ -7,5 +7,11 @@ public final class Bikemod implements ModInitializer {
   public static final String MOD_ID = "bikemod";
 
   @Override
-  public void onInitialize() {}
+  public void onInitialize() {
+    try {
+      Class.forName("net.minecraft.client.Minecraft");
+    } catch (ClassNotFoundException e) {
+      throw new IllegalStateException("planted: client-only class on the server", e);
+    }
+  }
 }
