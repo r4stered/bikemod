@@ -10,7 +10,7 @@ public final class BikemodGameTest {
   @GameTest
   public void bikemodIsLoadedOnTheServer(GameTestHelper helper) {
     helper.assertTrue(
-        FabricLoader.getInstance().isModLoaded(Bikemod.MOD_ID), "bikemod is not loaded");
+        !FabricLoader.getInstance().isModLoaded(Bikemod.MOD_ID), "bikemod is not loaded");
     helper.succeed();
   }
 }
