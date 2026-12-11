@@ -151,6 +151,9 @@ jobs:
           advanced-security: false
           persona: pedantic
           version: 1.33.1
+      # The release workflow's tag checks, title and prerelease rule, against sample tags.
+      - name: Test the release plan script
+        run: .github/scripts/release-plan.test.sh
 
   # The one required check. Passes only if the four jobs above passed and, on a pull
   # request, it carries a release-note label.

@@ -1,0 +1,170 @@
+# A `v*` tag publishes an attested jar and its sources jar to GitHub Releases.
+# How and why: the GitHub half of docs/research/release-publishing.md.
+# Deviations are in docs/agents/minecraft.md.
+#
+#   plan     the tag is SemVer and its commit is on main (.github/scripts/release-plan.sh)
+#   ci       the full CI workflow on the tagged commit
+#   build    the jar with the tag's version, attested; no secrets
+#   publish  notes, a draft release, both assets, then publish
+name: Release
+
+on:
+  push:
+    # Any `v*` tag starts the run; `plan` refuses one that is not SemVer, so a stray
+    # tag fails loudly instead of being ignored.
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  # Not `ci-`: ci.yml's own group under workflow_call uses that prefix.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      jar: ${{ steps.plan.outputs.jar }}
+      sources_jar: ${{ steps.plan.outputs.sources_jar }}
+      mod_version: ${{ steps.plan.outputs.mod_version }}
+      title: ${{ steps.plan.outputs.title }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      previous_tag: ${{ steps.plan.outputs.previous_tag }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every branch and tag: origin/main for the on-main check, tags for the notes range.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag and plan the release
+        id: plan
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          .github/scripts/release-plan.sh "${TAG}" "${GITHUB_SHA}" | tee -a "${GITHUB_OUTPUT}"
+
+  ci:
+    name: ci
+    needs: plan
+    # The same commit as this workflow, so the suite runs on exactly the tagged commit.
+    # `./`, not `$/`: actionlint 1.7.12 rejects the self-repository syntax.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
+  build:
+    name: build
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # actions/attest needs these three.
+      id-token: write # the OIDC token for the Sigstore signing certificate
+      attestations: write # store the attestation
+      artifact-metadata: write # link the attestation to the jars
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      MOD_VERSION: ${{ needs.plan.outputs.mod_version }}
+      JAR: build/libs/${{ needs.plan.outputs.jar }}
+      SOURCES_JAR: build/libs/${{ needs.plan.outputs.sources_jar }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # JDK 25, setup-gradle (cache, wrapper validation) and a Maven Central mirror.
+      # `./`, not `$/`: actionlint 1.7.12 rejects the self-repository syntax.
+      - name: Set up the build
+        uses: ./.github/actions/setup-build # zizmor: ignore[self-repository]
+      # The build appends `+<game version>` to the version it is given.
+      - name: Build the jars
+        run: ./gradlew assemble -Pversion="${VERSION}" --stacktrace
+        timeout-minutes: 15
+      - name: Check the jars
+        run: |
+          ls -l build/libs
+          test -f "${JAR}"
+          test -f "${SOURCES_JAR}"
+          built="$(unzip -p "${JAR}" fabric.mod.json | jq -r .version)"
+          if [ "${built}" != "${MOD_VERSION}" ]; then
+            echo "::error::The jar says version ${built}, the tag says ${MOD_VERSION}."
+            exit 1
+          fi
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ env.JAR }}
+            ${{ env.SOURCES_JAR }}
+      - name: Upload the jars
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-jars
+          path: |
+            ${{ env.JAR }}
+            ${{ env.SOURCES_JAR }}
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: publish
+    needs: [plan, ci, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # generate the notes, create and publish the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      JAR: ${{ needs.plan.outputs.jar }}
+      SOURCES_JAR: ${{ needs.plan.outputs.sources_jar }}
+      TITLE: ${{ needs.plan.outputs.title }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+      PREVIOUS_TAG: ${{ needs.plan.outputs.previous_tag }}
+    steps:
+      - name: Download the jars
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-jars
+      - name: Generate the release notes
+        run: |
+          args=(
+            -f "tag_name=${TAG}"
+            -f "target_commitish=${GITHUB_SHA}"
+            -f "configuration_file_path=.github/release.yml"
+          )
+          if [ -n "${PREVIOUS_TAG}" ]; then
+            args+=(-f "previous_tag_name=${PREVIOUS_TAG}")
+          fi
+          gh api -X POST "repos/${GH_REPO}/releases/generate-notes" "${args[@]}" --jq .body > notes.md
+          cat notes.md
+      # Safe to re-run: a draft left by a failed run gets fresh assets and notes; a
+      # published release is left alone.
+      - name: Create the draft release
+        run: |
+          if draft="$(gh release view "${TAG}" --json isDraft --jq .isDraft 2> /dev/null)"; then
+            if [ "${draft}" != "true" ]; then
+              echo "::notice::${TAG} is already published; nothing to do."
+              exit 0
+            fi
+            gh release upload "${TAG}" "${JAR}" "${SOURCES_JAR}" --clobber
+            gh release edit "${TAG}" --title "${TITLE}" --notes-file notes.md --prerelease="${PRERELEASE}"
+          else
+            gh release create "${TAG}" "${JAR}" "${SOURCES_JAR}" \
+              --draft --verify-tag --title "${TITLE}" --notes-file notes.md \
+              --prerelease="${PRERELEASE}"
+          fi
+      - name: Publish the release
+        run: |
+          if [ "$(gh release view "${TAG}" --json isDraft --jq .isDraft)" = "true" ]; then
+            gh release edit "${TAG}" --draft=false
+          fi

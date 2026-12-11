@@ -20,6 +20,8 @@ You need nothing installed but Git. The Gradle wrapper finds a JDK 25 on your ma
 
 A release build takes its version from the command line: `./gradlew build -Pversion=1.0.0` gives `bikemod-1.0.0+<game version>.jar`.
 
+Releases are made by pushing a SemVer tag on a commit on `main`, such as `v1.0.0` or `v1.0.0-rc.1`: `.github/workflows/release.yml` reruns CI on it, builds and attests the jars, and publishes a GitHub Release with notes grouped by pull request label. `.github/scripts/release-plan.test.sh` tests its tag rules locally.
+
 Every warning breaks the build: javac's `-Xlint:all`, Error Prone and NullAway all run with `-Werror` on every source set. Each new Java package needs a `package-info.java` marked `@NullMarked` (from `org.jspecify.annotations`), or the build fails.
 
 ## Layout
